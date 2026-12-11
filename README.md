@@ -1,66 +1,135 @@
-# Job Portal
+# NextCareer
 
-Job Portal is a MERN Stack based web app which helps in streamlining the flow of job application process. It allows users to select there roles (applicant/recruiter), and create an account. In this web app, login session are persistent and REST APIs are securely protected by JWT token verification. After logging in, a recruiter can create/delete/update jobs, shortlist/accept/reject applications, view resume and edit profile. And, an applicant can view jobs, perform fuzzy search with various filters, apply for jobs with an SOP, view applications, upload profile picture, upload resume and edit profile. Hence, it is an all in one solution for a job application system.
+NextCareer is a MERN job portal for applicants and recruiters. It supports account roles, JWT authentication, job search and filtering, skill-based job recommendations, resume submissions, applications, withdrawal, recruiter review, and applicant/recruiter profiles.
 
-Demo: [Click Here](https://www.youtube.com/watch?v=lIrN-LbbBnw&ab_channel=ShlokPandey)
+Repository: https://github.com/AishwaryaHiremath05/NextCareer
 
-Directory structure of the web app is as follows:
+## Features
 
+### Applicants
+
+- Sign up and log in with persistent JWT sessions
+- Search jobs and filter by role type, salary, duration, and sorting options
+- View recommended jobs based on profile skills
+- Apply with an email address, PDF resume, and statement of purpose
+- Use a saved profile resume or upload a new resume
+- View application status and withdraw applied or shortlisted applications
+- Edit skills, education, profile image, and resume
+
+### Recruiters
+
+- Create, update, and delete jobs
+- View applications for jobs
+- Shortlist, reject, accept, cancel, or finish applications
+- View applicant resumes
+- Edit recruiter profile details
+
+## Tech Stack
+
+- Frontend: React 17, Material-UI, Axios, React Router
+- Backend: Node.js, Express, Passport, JWT
+- Database: MongoDB with Mongoose
+- File uploads: Multer
+
+## Prerequisites
+
+- Windows 10 or 11
+- Node.js 18.20.8
+- npm
+- MongoDB Server
+
+Node.js 18 is used because Create React App 4 and the legacy backend dependencies are not compatible with newer Node runtimes.
+
+## Windows Setup
+
+Install Node.js and MongoDB:
+
+```powershell
+winget install --id OpenJS.NodeJS.18 --exact
+winget install --id MongoDB.Server --exact
 ```
-- backend/
-    - public/
-        - profile/
-        - resume/
-- frontend/
-- README.md
+
+Verify the MongoDB Windows service:
+
+```powershell
+Get-Service MongoDB
 ```
 
-## Instructions for initializing web app:
+Start it if necessary:
 
-- Install Node JS, MongoDB in the machine.
-- Start MongoDB server: `sudo service mongod start`
-- Move inside backend directory: `cd backend`
-- Install dependencies in backend directory: `npm install`
-- Start express server: `npm start`
-- Backend server will start on port 4444.
-- Now go inside frontend directory: `cd ..\frontend`
-- Install dependencies in frontend directory: `npm install`
-- Start web app's frontend server: `npm start`
-- Frontend server will start on port 3000.
-- Now open `http://localhost:3000/` and proceed creating jobs and applications by signing up in required categories.
+```powershell
+Start-Service MongoDB
+```
 
-## Dependencies:
+Install backend dependencies:
 
-- Frontend
-  - @material-ui/core
-  - @material-ui/icons
-  - @material-ui/lab
-  - axios
-  - material-ui-chip-input
-  - react-phone-input-2
-- Backend
-  - bcrypt
-  - body-parser
-  - connect-flash
-  - connect-mongo
-  - cors
-  - crypto
-  - express
-  - express-session
-  - jsonwebtoken
-  - mongoose
-  - mongoose-type-email
-  - multer
-  - passport
-  - passport-jwt
-  - passport-local
-  - uuid
+```powershell
+cd D:\Job_portal\backend
+npm install
+npm install --save-dev nodemon
+```
 
-# Machine Specifications
+Install frontend dependencies:
 
-Details of the machine on which the webapp was tested:
+```powershell
+cd D:\Job_portal\frontend
+npm install --legacy-peer-deps
+```
 
-- Operating System: Elementary OS 5.1 (Hera)
-- Terminal: Bash
-- Processor: Intel Core i7-8750H CPU @ 2.20 GHz 2.21 GHz
-- RAM: 16 GB
+## Running the Application
+
+Start the backend in one terminal:
+
+```powershell
+cd D:\Job_portal\backend
+npm start
+```
+
+The backend runs at `http://localhost:4444`.
+
+Start the frontend in another terminal:
+
+```powershell
+cd D:\Job_portal\frontend
+$env:NODE_OPTIONS="--openssl-legacy-provider"
+$env:PORT="3000"
+npm start
+```
+
+Open `http://localhost:3000`.
+
+MongoDB uses `mongodb://127.0.0.1:27017/jobPortal`.
+
+## Production Build
+
+```powershell
+cd D:\Job_portal\frontend
+$env:NODE_OPTIONS="--openssl-legacy-provider"
+npm run build
+```
+
+The production output is generated in `frontend/build`.
+
+## Project Structure
+
+```text
+backend/
+  db/
+  lib/
+  public/
+  routes/
+  server.js
+frontend/
+  public/
+  src/
+    component/
+    lib/
+README.md
+```
+
+## Common Issues
+
+- If React shows `ERR_OSSL_EVP_UNSUPPORTED`, set `NODE_OPTIONS=--openssl-legacy-provider` before `npm start`.
+- If MongoDB connection fails, verify the `MongoDB` Windows service is running.
+- Resume uploads accept PDF files.
+- Profile images accept JPG or PNG files.
