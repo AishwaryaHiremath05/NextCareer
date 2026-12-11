@@ -43,6 +43,14 @@ let schema = new mongoose.Schema(
         },
       ],
     },
+    email: {
+      type: String,
+      required: true,
+    },
+    resume: {
+      type: String,
+      required: true,
+    },
     sop: {
       type: String,
       validate: {

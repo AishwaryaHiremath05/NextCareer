@@ -23,6 +23,7 @@ import SearchIcon from "@material-ui/icons/Search";
 import FilterListIcon from "@material-ui/icons/FilterList";
 import ArrowUpwardIcon from "@material-ui/icons/ArrowUpward";
 import ArrowDownwardIcon from "@material-ui/icons/ArrowDownward";
+import SendIcon from "@material-ui/icons/Send";
 
 import { SetPopupContext } from "../App";
 
@@ -34,14 +35,23 @@ const useStyles = makeStyles((theme) => ({
     height: "inherit",
   },
   button: {
-    width: "100%",
-    height: "100%",
+    minWidth: "112px",
+    height: "40px",
+    marginLeft: "auto",
   },
   jobTileOuter: {
-    padding: "30px",
-    margin: "20px 0",
+    padding: "24px",
+    margin: "10px 0",
     boxSizing: "border-box",
     width: "100%",
+    border: "1px solid #e4e7ec",
+  },
+  searchBox: {
+    width: "min(600px, 80vw)",
+  },
+  recommendedSection: {
+    width: "100%",
+    maxWidth: "960px",
   },
   popupDialog: {
     height: "100%",
@@ -53,25 +63,84 @@ const useStyles = makeStyles((theme) => ({
 
 const JobTile = (props) => {
   const classes = useStyles();
-  const { job } = props;
+  const { job, matchScore = 0, applied = false, onApplied } = props;
   const setPopup = useContext(SetPopupContext);
 
   const [open, setOpen] = useState(false);
   const [sop, setSop] = useState("");
+  const [email, setEmail] = useState(localStorage.getItem("email") || "");
+  const [resumeFile, setResumeFile] = useState(null);
+  const [savedResume, setSavedResume] = useState("");
+  const [resumeUploading, setResumeUploading] = useState(false);
+  const [formError, setFormError] = useState("");
 
   const handleClose = () => {
     setOpen(false);
     setSop("");
+    setResumeFile(null);
+    setFormError("");
   };
 
-  const handleApply = () => {
-    console.log(job._id);
-    console.log(sop);
-    axios
+  const handleOpen = () => {
+    setFormError("");
+    setOpen(true);
+
+    if (userType() === "applicant") {
+      axios
+        .get(apiList.user, {
+          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        })
+        .then((response) => setSavedResume(response.data.resume || ""))
+        .catch(() => setSavedResume(""));
+    }
+  };
+
+  const handleApply = async () => {
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailPattern.test(email.trim())) {
+      setFormError("Enter a valid email address.");
+      return;
+    }
+
+    if (!resumeFile && !savedResume) {
+      setFormError("Upload a PDF resume or add one to your profile.");
+      return;
+    }
+
+    if (sop.trim() === "") {
+      setFormError("Write a short statement of purpose.");
+      return;
+    }
+
+    let resumeUrl = savedResume;
+
+    try {
+      if (resumeFile) {
+        if (!resumeFile.name.toLowerCase().endsWith(".pdf")) {
+          setFormError("Resume must be a PDF file.");
+          return;
+        }
+
+        setResumeUploading(true);
+        const formData = new FormData();
+        formData.append("file", resumeFile);
+        const uploadResponse = await axios.post(apiList.uploadResume, formData, {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("token")}`,
+            "Content-Type": "multipart/form-data",
+          },
+        });
+        resumeUrl = uploadResponse.data.url;
+      }
+
+      await axios
       .post(
         `${apiList.jobs}/${job._id}/applications`,
         {
-          sop: sop,
+          sop: sop.trim(),
+          email: email.trim(),
+          resume: resumeUrl,
         },
         {
           headers: {
@@ -85,6 +154,7 @@ const JobTile = (props) => {
           severity: "success",
           message: response.data.message,
         });
+        if (onApplied) onApplied(job._id);
         handleClose();
       })
       .catch((err) => {
@@ -92,20 +162,33 @@ const JobTile = (props) => {
         setPopup({
           open: true,
           severity: "error",
-          message: err.response.data.message,
+          message: err.response?.data?.message || "Unable to submit application",
         });
         handleClose();
-      });
+      })
+      .finally(() => setResumeUploading(false));
+    } catch (err) {
+      setResumeUploading(false);
+      setFormError(err.response?.data?.message || "Unable to submit application.");
+    }
   };
 
   const deadline = new Date(job.deadline).toLocaleDateString();
 
   return (
-    <Paper className={classes.jobTileOuter} elevation={3}>
-      <Grid container>
-        <Grid container item xs={9} spacing={1} direction="column">
-          <Grid item>
+    <Paper className={classes.jobTileOuter} elevation={2}>
+      <Grid container spacing={2}>
+        <Grid container item xs={12} md={9} spacing={1} direction="column">
+          <Grid item container justify="space-between" alignItems="center">
             <Typography variant="h5">{job.title}</Typography>
+            {matchScore > 0 && userType() === "applicant" && (
+              <Chip
+                size="small"
+                color="primary"
+                variant="outlined"
+                label={`${matchScore}% skill match`}
+              />
+            )}
           </Grid>
           <Grid item>
             <Rating value={job.rating !== -1 ? job.rating : null} readOnly />
@@ -121,61 +204,128 @@ const JobTile = (props) => {
 
           <Grid item>
             {job.skillsets.map((skill) => (
-              <Chip label={skill} style={{ marginRight: "2px" }} />
+              <Chip key={skill} label={skill} size="small" style={{ marginRight: "4px", marginBottom: "4px" }} />
             ))}
           </Grid>
         </Grid>
-        <Grid item xs={3}>
-          <Button
-            variant="contained"
-            color="primary"
-            className={classes.button}
-            onClick={() => {
-              setOpen(true);
-            }}
-            disabled={userType() === "recruiter"}
-          >
-            Apply
-          </Button>
+        <Grid item xs={12} md={3} container justify="flex-end" alignItems="flex-start">
+          {applied ? (
+            <Chip label="Applied" size="small" color="primary" />
+          ) : (
+            <Button
+              variant="contained"
+              color="primary"
+              size="small"
+              startIcon={<SendIcon />}
+              className={classes.button}
+              onClick={handleOpen}
+              disabled={userType() === "recruiter"}
+            >
+              Apply
+            </Button>
+          )}
         </Grid>
       </Grid>
       <Modal open={open} onClose={handleClose} className={classes.popupDialog}>
         <Paper
           style={{
-            padding: "20px",
+            padding: "32px",
             outline: "none",
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "center",
-            minWidth: "50%",
-            alignItems: "center",
+            width: "min(620px, calc(100vw - 32px))",
+            maxHeight: "calc(100vh - 64px)",
+            overflowY: "auto",
+            boxSizing: "border-box",
           }}
         >
-          <TextField
-            label="Write SOP (upto 250 words)"
-            multiline
-            rows={8}
-            style={{ width: "100%", marginBottom: "30px" }}
-            variant="outlined"
-            value={sop}
-            onChange={(event) => {
-              if (
-                event.target.value.split(" ").filter(function (n) {
-                  return n != "";
-                }).length <= 250
-              ) {
-                setSop(event.target.value);
-              }
-            }}
-          />
-          <Button
-            variant="contained"
-            color="primary"
-            style={{ padding: "10px 50px" }}
-            onClick={() => handleApply()}
-          >
-            Submit
-          </Button>
+          <Typography variant="h5" style={{ marginBottom: "20px" }}>
+            Apply for {job.title}
+          </Typography>
+
+          <Grid container spacing={2}>
+            <Grid item xs={12}>
+              <TextField
+                label="Email address"
+                type="email"
+                fullWidth
+                required
+                variant="outlined"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </Grid>
+
+            <Grid item xs={12}>
+              <Typography variant="subtitle2" style={{ marginBottom: "8px" }}>
+                Resume (PDF)
+              </Typography>
+              <input
+                accept="application/pdf,.pdf"
+                type="file"
+                onChange={(event) => {
+                  setResumeFile(event.target.files[0] || null);
+                  setFormError("");
+                }}
+                style={{ width: "100%" }}
+              />
+              {savedResume && !resumeFile && (
+                <Typography variant="caption" color="textSecondary">
+                  Saved profile resume will be used.
+                </Typography>
+              )}
+              {resumeFile && (
+                <Typography variant="caption" color="textSecondary">
+                  Selected: {resumeFile.name}
+                </Typography>
+              )}
+            </Grid>
+
+            <Grid item xs={12}>
+              <TextField
+                label="Statement of purpose"
+                placeholder="Tell the recruiter why you are a strong fit..."
+                multiline
+                minRows={6}
+                maxRows={10}
+                fullWidth
+                required
+                variant="outlined"
+                value={sop}
+                helperText={`${sop.trim() ? sop.trim().split(/\s+/).length : 0}/250 words`}
+                onChange={(event) => {
+                  const wordCount = event.target.value.trim()
+                    ? event.target.value.trim().split(/\s+/).length
+                    : 0;
+                  if (wordCount <= 250) setSop(event.target.value);
+                }}
+              />
+            </Grid>
+
+            {formError && (
+              <Grid item xs={12}>
+                <Typography color="error" variant="body2">
+                  {formError}
+                </Typography>
+              </Grid>
+            )}
+
+            <Grid item container xs={12} justify="flex-end" spacing={1}>
+              <Grid item>
+                <Button variant="outlined" onClick={handleClose}>
+                  Cancel
+                </Button>
+              </Grid>
+              <Grid item>
+                <Button
+                  variant="contained"
+                  color="primary"
+                  disabled={resumeUploading}
+                  onClick={handleApply}
+                >
+                  {resumeUploading ? "Uploading..." : "Submit application"}
+                </Button>
+              </Grid>
+            </Grid>
+          </Grid>
         </Paper>
       </Modal>
     </Paper>
@@ -514,7 +664,10 @@ const FilterPopup = (props) => {
 };
 
 const Home = (props) => {
+  const classes = useStyles();
   const [jobs, setJobs] = useState([]);
+  const [profileSkills, setProfileSkills] = useState([]);
+  const [appliedJobIds, setAppliedJobIds] = useState([]);
   const [filterOpen, setFilterOpen] = useState(false);
   const [searchOptions, setSearchOptions] = useState({
     query: "",
@@ -544,6 +697,28 @@ const Home = (props) => {
   const setPopup = useContext(SetPopupContext);
   useEffect(() => {
     getData();
+
+    if (userType() === "applicant") {
+      const headers = {
+        Authorization: `Bearer ${localStorage.getItem("token")}`,
+      };
+
+      axios
+        .get(apiList.user, { headers })
+        .then((response) => setProfileSkills(response.data.skills || []))
+        .catch(() => setProfileSkills([]));
+
+      axios
+        .get(apiList.applications, { headers })
+        .then((response) => {
+          setAppliedJobIds(
+            response.data
+              .filter((application) => application.job && application.status !== "cancelled")
+              .map((application) => application.job._id)
+          );
+        })
+        .catch(() => setAppliedJobIds([]));
+    }
   }, []);
 
   const getData = () => {
@@ -623,6 +798,29 @@ const Home = (props) => {
       });
   };
 
+  const getMatchScore = (job) => {
+    if (profileSkills.length === 0 || !job.skillsets) return 0;
+
+    const normalizedProfileSkills = profileSkills.map((skill) => skill.toLowerCase());
+    const matches = job.skillsets.filter((skill) =>
+      normalizedProfileSkills.includes(skill.toLowerCase())
+    ).length;
+
+    return Math.round((matches / job.skillsets.length) * 100);
+  };
+
+  const scoredJobs = jobs.map((job) => ({
+    job,
+    matchScore: getMatchScore(job),
+  }));
+
+  const recommendedJobs = userType() === "applicant"
+    ? scoredJobs
+        .filter(({ job, matchScore }) => matchScore > 0 && !appliedJobIds.includes(job._id))
+        .sort((a, b) => b.matchScore - a.matchScore)
+        .slice(0, 3)
+    : [];
+
   return (
     <>
       <Grid
@@ -640,7 +838,7 @@ const Home = (props) => {
           alignItems="center"
         >
           <Grid item xs>
-            <Typography variant="h2">Jobs</Typography>
+            <Typography variant="h3">Jobs</Typography>
           </Grid>
           <Grid item xs>
             <TextField
@@ -666,7 +864,7 @@ const Home = (props) => {
                   </InputAdornment>
                 ),
               }}
-              style={{ width: "500px" }}
+              className={classes.searchBox}
               variant="outlined"
             />
           </Grid>
@@ -677,6 +875,27 @@ const Home = (props) => {
           </Grid>
         </Grid>
 
+        {recommendedJobs.length > 0 && (
+          <Grid item container direction="column" className={classes.recommendedSection}>
+            <Grid item>
+              <Typography variant="h5" style={{ marginTop: "12px" }}>Recommended for you</Typography>
+            </Grid>
+            {recommendedJobs.map(({ job, matchScore }) => (
+              <JobTile
+                key={`recommended-${job._id}`}
+                job={job}
+                matchScore={matchScore}
+                applied={appliedJobIds.includes(job._id)}
+                onApplied={(jobId) =>
+                  setAppliedJobIds((current) =>
+                    current.includes(jobId) ? current : [...current, jobId]
+                  )
+                }
+              />
+            ))}
+          </Grid>
+        )}
+
         <Grid
           container
           item
@@ -684,10 +903,23 @@ const Home = (props) => {
           direction="column"
           alignItems="stretch"
           justify="center"
+          style={{ maxWidth: "960px", width: "100%" }}
         >
           {jobs.length > 0 ? (
-            jobs.map((job) => {
-              return <JobTile job={job} />;
+            scoredJobs.map(({ job, matchScore }) => {
+              return (
+                <JobTile
+                  key={job._id}
+                  job={job}
+                  matchScore={matchScore}
+                  applied={appliedJobIds.includes(job._id)}
+                  onApplied={(jobId) =>
+                    setAppliedJobIds((current) =>
+                      current.includes(jobId) ? current : [...current, jobId]
+                    )
+                  }
+                />
+              );
             })
           ) : (
             <Typography variant="h5" style={{ textAlign: "center" }}>

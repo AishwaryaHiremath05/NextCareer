@@ -15,7 +15,15 @@ import {
   FormGroup,
   MenuItem,
   Checkbox,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
 } from "@material-ui/core";
+import CancelOutlinedIcon from "@material-ui/icons/CancelOutlined";
+import CheckCircleOutlineIcon from "@material-ui/icons/CheckCircleOutline";
+import ScheduleOutlinedIcon from "@material-ui/icons/ScheduleOutlined";
 import Rating from "@material-ui/lab/Rating";
 import axios from "axios";
 
@@ -28,12 +36,17 @@ const useStyles = makeStyles((theme) => ({
     height: "inherit",
   },
   statusBlock: {
-    width: "100%",
-    height: "100%",
+    minWidth: "124px",
+    minHeight: "32px",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    textTransform: "uppercase",
+  },
+  actionColumn: {
+    alignItems: "flex-end",
+  },
+  withdrawButton: {
+    minWidth: "124px",
   },
   jobTileOuter: {
     padding: "30px",
@@ -51,9 +64,11 @@ const useStyles = makeStyles((theme) => ({
 
 const ApplicationTile = (props) => {
   const classes = useStyles();
-  const { application } = props;
+  const { application, onWithdraw } = props;
   const setPopup = useContext(SetPopupContext);
   const [open, setOpen] = useState(false);
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
   const [rating, setRating] = useState(application.job.rating);
 
   const appliedOn = new Date(application.dateOfApplication);
@@ -119,6 +134,37 @@ const ApplicationTile = (props) => {
     setOpen(false);
   };
 
+  const withdrawApplication = () => {
+    setWithdrawing(true);
+    axios
+      .put(
+        `${apiList.applications}/${application._id}`,
+        { status: "cancelled" },
+        {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("token")}`,
+          },
+        }
+      )
+      .then((response) => {
+        setPopup({
+          open: true,
+          severity: "success",
+          message: response.data.message,
+        });
+        setWithdrawOpen(false);
+        if (onWithdraw) onWithdraw();
+      })
+      .catch((err) => {
+        setPopup({
+          open: true,
+          severity: "error",
+          message: err.response?.data?.message || "Unable to withdraw application",
+        });
+      })
+      .finally(() => setWithdrawing(false));
+  };
+
   const colorSet = {
     applied: "#3454D1",
     shortlisted: "#DC851F",
@@ -156,25 +202,42 @@ const ApplicationTile = (props) => {
             <Grid item>Joined On: {joinedOn.toLocaleDateString()}</Grid>
           ) : null}
         </Grid>
-        <Grid item container direction="column" xs={3}>
-          <Grid item xs>
-            <Paper
-              className={classes.statusBlock}
+        <Grid item container direction="column" xs={3} className={classes.actionColumn}>
+          <Grid item>
+            <Chip
+              icon={application.status === "applied" ? <ScheduleOutlinedIcon /> : <CheckCircleOutlineIcon />}
+              label={application.status.charAt(0).toUpperCase() + application.status.slice(1)}
+              size="small"
               style={{
-                background: colorSet[application.status],
-                color: "#ffffff",
+                backgroundColor: `${colorSet[application.status]}18`,
+                color: colorSet[application.status],
+                border: `1px solid ${colorSet[application.status]}`,
+                fontWeight: 600,
               }}
-            >
-              {application.status}
-            </Paper>
+            />
           </Grid>
+          {["applied", "shortlisted"].includes(application.status) && (
+            <Grid item style={{ marginTop: "10px" }}>
+              <Button
+                variant="outlined"
+                color="secondary"
+                size="small"
+                className={classes.withdrawButton}
+                startIcon={<CancelOutlinedIcon />}
+                onClick={() => setWithdrawOpen(true)}
+              >
+                Withdraw
+              </Button>
+            </Grid>
+          )}
           {application.status === "accepted" ||
           application.status === "finished" ? (
             <Grid item>
               <Button
                 variant="contained"
                 color="primary"
-                className={classes.statusBlock}
+                size="small"
+                className={classes.withdrawButton}
                 onClick={() => {
                   fetchRating();
                   setOpen(true);
@@ -186,6 +249,27 @@ const ApplicationTile = (props) => {
           ) : null}
         </Grid>
       </Grid>
+      <Dialog open={withdrawOpen} onClose={() => setWithdrawOpen(false)}>
+        <DialogTitle>Withdraw application?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            This removes your application for {application.job.title}. This action cannot be undone.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setWithdrawOpen(false)} disabled={withdrawing}>
+            Keep application
+          </Button>
+          <Button
+            color="secondary"
+            variant="contained"
+            onClick={withdrawApplication}
+            disabled={withdrawing}
+          >
+            {withdrawing ? "Withdrawing..." : "Withdraw"}
+          </Button>
+        </DialogActions>
+      </Dialog>
       <Modal open={open} onClose={handleClose} className={classes.popupDialog}>
         <Paper
           style={{
@@ -273,7 +357,7 @@ const Applications = (props) => {
         {applications.length > 0 ? (
           applications.map((obj) => (
             <Grid item>
-              <ApplicationTile application={obj} />
+              <ApplicationTile application={obj} onWithdraw={getData} />
             </Grid>
           ))
         ) : (

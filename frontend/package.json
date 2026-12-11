@@ -41,5 +41,11 @@
       "last 1 firefox version",
       "last 1 safari version"
     ]
+  },
+  "devDependencies": {
+    "postcss": "^8.1.0"
+  },
+  "overrides": {
+    "postcss-safe-parser": "4.0.2"
   }
 }

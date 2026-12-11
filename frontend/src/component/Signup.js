@@ -294,6 +294,7 @@ const Login = (props) => {
         .then((response) => {
           localStorage.setItem("token", response.data.token);
           localStorage.setItem("type", response.data.type);
+          localStorage.setItem("email", updatedDetails.email);
           setLoggedin(isAuth());
           setPopup({
             open: true,
@@ -306,7 +307,7 @@ const Login = (props) => {
           setPopup({
             open: true,
             severity: "error",
-            message: err.response.data.message,
+            message: err.response?.data?.message || "Unable to sign up",
           });
           console.log(err.response);
         });

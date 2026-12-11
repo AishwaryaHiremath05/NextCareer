@@ -482,6 +482,16 @@ router.post("/jobs/:id/applications", jwtAuth, (req, res) => {
   const data = req.body;
   const jobId = req.params.id;
 
+  if (!data.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
+    res.status(400).json({ message: "Valid email address is required" });
+    return;
+  }
+
+  if (!data.resume) {
+    res.status(400).json({ message: "Resume is required" });
+    return;
+  }
+
   // check whether applied previously
   // find job
   // check count of active applications < limit
@@ -538,6 +548,8 @@ router.post("/jobs/:id/applications", jwtAuth, (req, res) => {
                             recruiterId: job.userId,
                             jobId: job._id,
                             status: "applied",
+                            email: data.email,
+                            resume: data.resume,
                             sop: data.sop,
                           });
                           application
@@ -582,7 +594,7 @@ router.post("/jobs/:id/applications", jwtAuth, (req, res) => {
         });
     })
     .catch((err) => {
-      res.json(400).json(err);
+      res.status(400).json(err);
     });
 });
 

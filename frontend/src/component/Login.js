@@ -78,6 +78,7 @@ const Login = (props) => {
         .then((response) => {
           localStorage.setItem("token", response.data.token);
           localStorage.setItem("type", response.data.type);
+          localStorage.setItem("email", loginDetails.email);
           setLoggedin(isAuth());
           setPopup({
             open: true,
